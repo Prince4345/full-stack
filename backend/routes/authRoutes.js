@@ -8,7 +8,7 @@ const { protect } = require('../middleware/auth');
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const getJwtSecret = () => process.env.JWT_SECRET || 'blinkwell_dev_secret';
 
-// Generate JWT
+// Generate JWT token
 const generateToken = (id) => {
   return jwt.sign({ id }, getJwtSecret(), {
     expiresIn: '30d',
@@ -23,7 +23,8 @@ router.post('/register', async (req, res) => {
     const rawName = typeof req.body.name === 'string' ? req.body.name.trim() : '';
     const rawEmail = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const password = typeof req.body.password === 'string' ? req.body.password : '';
-    const confirmPassword = typeof req.body.confirmPassword === 'string' ? req.body.confirmPassword : '';
+    const confirmPassword =
+      typeof req.body.confirmPassword === 'string' ? req.body.confirmPassword : '';
 
     if (!rawName || !rawEmail || !password || !confirmPassword) {
       return res.status(400).json({ message: 'Please complete all required fields' });
