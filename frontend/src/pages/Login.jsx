@@ -1,93 +1,141 @@
 import { useState, useContext } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, Navigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
-import { Mail, Lock, ArrowRight } from 'lucide-react';
+import { AlertCircle, ArrowRight, Eye, EyeOff, Feather, Lock, Mail } from 'lucide-react';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { login } = useContext(AuthContext);
+  const { user, loading, login } = useContext(AuthContext);
   const navigate = useNavigate();
+
+  if (!loading && user) {
+    return <Navigate to="/" replace />;
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+
+    const trimmedEmail = email.trim();
+    if (!EMAIL_REGEX.test(trimmedEmail)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+    if (!password) {
+      setError('Please enter your password.');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      await login(email, password);
+      await login(trimmedEmail, password);
       navigate('/');
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to login');
+      setError(err.response?.data?.message || 'Invalid email or password.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="max-w-md mx-auto mt-10">
-      <div className="bg-white rounded-3xl p-8 shadow-xl border border-slate-100">
+    <div className="max-w-md mx-auto mt-6 sm:mt-10">
+      <div className="bg-white rounded-3xl p-7 sm:p-9 shadow-sm border border-stone-200/80">
         <div className="text-center mb-8">
-          <h2 className="text-3xl font-bold text-slate-900 mb-2">Welcome Back</h2>
-          <p className="text-slate-500">Sign in to continue to your account</p>
+          <div className="w-12 h-12 rounded-2xl bg-stone-900 text-white flex items-center justify-center mx-auto mb-4 shadow-sm">
+            <Feather className="w-5 h-5" />
+          </div>
+          <h1 className="font-serif text-3xl font-bold text-stone-900 mb-1.5">
+            Welcome back to Blinkwell
+          </h1>
+          <p className="text-sm text-stone-500">
+            Sign in to write, manage drafts, and publish stories
+          </p>
         </div>
 
         {error && (
-          <div className="bg-red-50 text-red-600 p-4 rounded-xl mb-6 text-sm font-medium border border-red-100">
-            {error}
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 bg-red-50 text-red-700 p-4 rounded-xl mb-6 text-sm font-medium border border-red-200"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{error}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} noValidate className="space-y-5">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1.5">Email Address</label>
+            <label htmlFor="login-email" className="block text-sm font-semibold text-stone-700 mb-1.5">
+              Email Address
+            </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                <Mail className="h-5 w-5 text-slate-400" />
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                <Mail className="h-4 w-4 text-stone-400" />
               </div>
               <input
+                id="login-email"
                 type="email"
                 required
-                className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-all outline-none"
+                autoComplete="email"
+                className="w-full pl-10 pr-4 py-3 bg-stone-50/70 border border-stone-200 rounded-xl text-sm text-stone-900 focus:ring-2 focus:ring-primary-500/25 focus:border-primary-600 focus:bg-white transition-all outline-none"
                 placeholder="you@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
             </div>
           </div>
-          
+
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1.5">Password</label>
+            <label htmlFor="login-password" className="block text-sm font-semibold text-stone-700 mb-1.5">
+              Password
+            </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                <Lock className="h-5 w-5 text-slate-400" />
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                <Lock className="h-4 w-4 text-stone-400" />
               </div>
               <input
-                type="password"
+                id="login-password"
+                type={showPassword ? 'text' : 'password'}
                 required
-                className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-all outline-none"
+                autoComplete="current-password"
+                className="w-full pl-10 pr-11 py-3 bg-stone-50/70 border border-stone-200 rounded-xl text-sm text-stone-900 focus:ring-2 focus:ring-primary-500/25 focus:border-primary-600 focus:bg-white transition-all outline-none"
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-stone-400 hover:text-stone-700 cursor-pointer"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
             </div>
           </div>
 
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded-xl shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 disabled:opacity-70 disabled:transform-none"
+            className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-stone-900 hover:bg-primary-700 text-white text-sm font-semibold rounded-xl shadow-sm hover:shadow-md transition-all disabled:opacity-60 cursor-pointer"
           >
             {isSubmitting ? 'Signing in...' : 'Sign In'}
-            {!isSubmitting && <ArrowRight className="w-5 h-5" />}
+            {!isSubmitting && <ArrowRight className="w-4 h-4" />}
           </button>
         </form>
 
-        <div className="mt-8 text-center text-sm text-slate-600">
-          Don't have an account?{' '}
-          <Link to="/register" className="font-semibold text-primary-600 hover:text-primary-700 hover:underline transition-all">
-            Sign up now
+        <div className="mt-7 pt-6 border-t border-stone-100 text-center text-sm text-stone-600">
+          New to Blinkwell?{' '}
+          <Link
+            to="/register"
+            className="font-semibold text-primary-700 hover:text-primary-800 hover:underline transition-all"
+          >
+            Create an account
           </Link>
         </div>
       </div>
