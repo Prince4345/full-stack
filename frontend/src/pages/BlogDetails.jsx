@@ -17,15 +17,15 @@ import { AuthContext } from '../context/AuthContext';
 import ArticleContent from '../components/ArticleContent';
 import BlogCard from '../components/BlogCard';
 import ConfirmModal from '../components/ConfirmModal';
-import { API_URL, formatDate, getInitials, getReadingTime } from '../utils/blogUtils';
+import { API_URL, formatDate, getInitials, getReadingTime, readFeedCache } from '../utils/blogUtils';
 
 const BlogDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useContext(AuthContext);
 
-  const [blog, setBlog] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [blog, setBlog] = useState(() => readFeedCache().find((item) => item._id === id) || null);
+  const [loading, setLoading] = useState(() => !readFeedCache().some((item) => item._id === id));
   const [error, setError] = useState('');
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -48,19 +48,33 @@ const BlogDetails = () => {
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    let cancelled = false;
     const fetchBlog = async () => {
-      setLoading(true);
-      setError('');
+      const cached = readFeedCache().find((item) => item._id === id) || null;
+      if (cached) {
+        setBlog((prev) => (prev && prev._id === id ? prev : cached));
+        setLoading(false);
+      }
       try {
         const res = await axios.get(`${API_URL}/api/blogs/${id}`);
-        setBlog(res.data);
+        if (!cancelled) {
+          setBlog(res.data);
+          setError('');
+        }
       } catch (err) {
-        setError(err.response?.data?.message || 'Article not found');
+        if (!cancelled && !cached) {
+          setError(err.response?.data?.message || 'Article not found');
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
     fetchBlog();
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   const handleShare = async () => {

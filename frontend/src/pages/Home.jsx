@@ -13,13 +13,15 @@ import {
 } from 'lucide-react';
 import BlogCard from '../components/BlogCard';
 import { AuthContext } from '../context/AuthContext';
-import { API_URL } from '../utils/blogUtils';
+import { API_URL, readFeedCache, writeFeedCache } from '../utils/blogUtils';
 
 const Home = () => {
   const { user } = useContext(AuthContext);
   const [searchParams, setSearchParams] = useSearchParams();
-  const [blogs, setBlogs] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [blogs, setBlogs] = useState(() => readFeedCache());
+  const [loading, setLoading] = useState(() => readFeedCache().length === 0);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [slowLoad, setSlowLoad] = useState(false);
   const [error, setError] = useState('');
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -27,20 +29,28 @@ const Home = () => {
   const selectedTag = searchParams.get('tag') || 'All';
 
   const loadBlogs = useCallback(async () => {
+    const slowTimer = setTimeout(() => setSlowLoad(true), 3500);
     try {
-      const res = await axios.get(`${API_URL}/api/blogs`);
+      const res = await axios.get(`${API_URL}/api/blogs`, { timeout: 55000 });
       setBlogs(res.data);
+      writeFeedCache(res.data);
       setError('');
     } catch (err) {
       console.error('Error fetching blogs', err);
-      setError('Unable to connect to the Blinkwell server. Make sure the backend is running on port 5000.');
+      if (readFeedCache().length === 0) {
+        setError('Unable to connect to the Blinkwell server. Please try again in a moment.');
+      }
     } finally {
+      clearTimeout(slowTimer);
+      setSlowLoad(false);
       setLoading(false);
+      setIsRefreshing(false);
     }
   }, []);
 
   const handleRetry = () => {
-    setLoading(true);
+    setLoading(blogs.length === 0);
+    setIsRefreshing(blogs.length > 0);
     setError('');
     loadBlogs();
   };
@@ -271,42 +281,58 @@ const Home = () => {
               </>
             )}
           </span>
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="text-primary-700 hover:text-primary-800 font-semibold hover:underline cursor-pointer"
-            >
-              Reset filters
-            </button>
-          )}
+          <div className="flex items-center gap-3">
+            {isRefreshing && (
+              <span className="inline-flex items-center gap-1 text-stone-400">
+                <RefreshCw className="w-3 h-3 animate-spin" />
+                Updating...
+              </span>
+            )}
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="text-primary-700 hover:text-primary-800 font-semibold hover:underline cursor-pointer"
+              >
+                Reset filters
+              </button>
+            )}
+          </div>
         </div>
       )}
 
       {/* Article Grid */}
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {[1, 2, 3, 4, 5, 6].map((n) => (
-            <div
-              key={n}
-              className="bg-white rounded-2xl p-6 border border-stone-200/80 animate-pulse space-y-4"
-            >
-              <div className="flex justify-between">
-                <div className="h-5 w-20 bg-stone-100 rounded-full" />
-                <div className="h-4 w-16 bg-stone-100 rounded-full" />
-              </div>
-              <div className="h-7 w-4/5 bg-stone-100 rounded-lg" />
-              <div className="space-y-2">
-                <div className="h-4 w-full bg-stone-100 rounded" />
-                <div className="h-4 w-5/6 bg-stone-100 rounded" />
-                <div className="h-4 w-2/3 bg-stone-100 rounded" />
-              </div>
-              <div className="pt-4 border-t border-stone-100 flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-stone-100" />
-                <div className="h-4 w-24 bg-stone-100 rounded" />
-              </div>
+        <div className="space-y-6">
+          {slowLoad && (
+            <div className="flex items-center justify-center gap-2.5 px-4 py-3 rounded-2xl bg-primary-50 border border-primary-100 text-primary-800 text-xs sm:text-sm font-medium">
+              <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
+              <span>Waking up the Blinkwell server — first request after idle takes a few seconds...</span>
             </div>
-          ))}
+          )}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <div
+                key={n}
+                className="bg-white rounded-2xl p-6 border border-stone-200/80 animate-pulse space-y-4"
+              >
+                <div className="flex justify-between">
+                  <div className="h-5 w-20 bg-stone-100 rounded-full" />
+                  <div className="h-4 w-16 bg-stone-100 rounded-full" />
+                </div>
+                <div className="h-7 w-4/5 bg-stone-100 rounded-lg" />
+                <div className="space-y-2">
+                  <div className="h-4 w-full bg-stone-100 rounded" />
+                  <div className="h-4 w-5/6 bg-stone-100 rounded" />
+                  <div className="h-4 w-2/3 bg-stone-100 rounded" />
+                </div>
+                <div className="pt-4 border-t border-stone-100 flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-full bg-stone-100" />
+                  <div className="h-4 w-24 bg-stone-100 rounded" />
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       ) : error ? (
         <div className="text-center py-16 px-6 bg-white rounded-3xl border border-red-200">

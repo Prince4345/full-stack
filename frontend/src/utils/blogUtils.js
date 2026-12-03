@@ -1,4 +1,26 @@
 export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+export const FEED_CACHE_KEY = 'blinkwell_feed_cache_v1';
+
+export const readFeedCache = () => {
+  try {
+    const raw = localStorage.getItem(FEED_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+export const writeFeedCache = (blogs) => {
+  try {
+    if (Array.isArray(blogs)) {
+      localStorage.setItem(FEED_CACHE_KEY, JSON.stringify(blogs.slice(0, 30)));
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+};
 
 export const SUGGESTED_TOPICS = [
   'Technology',

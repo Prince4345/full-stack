@@ -264,7 +264,7 @@ const findPublishedBlogs = async ({ search, tag, sort, author } = {}) => {
 
     const query = conditions.length > 1 ? { $and: conditions } : conditions[0];
     const sortOrder = sort === 'oldest' ? { createdAt: 1 } : { createdAt: -1 };
-    return Blog.find(query).populate('author', 'name bio').sort(sortOrder);
+    return Blog.find(query).populate('author', 'name bio').sort(sortOrder).lean();
   }
 
   const db = readLocalDB();
@@ -312,7 +312,8 @@ const findBlogsByAuthor = async (authorId, { status } = {}) => {
     }
     return Blog.find(filter)
       .populate('author', 'name bio')
-      .sort({ updatedAt: -1, createdAt: -1 });
+      .sort({ updatedAt: -1, createdAt: -1 })
+      .lean();
   }
 
   const db = readLocalDB();
@@ -338,12 +339,11 @@ const findBlogsByAuthor = async (authorId, { status } = {}) => {
 const findBlogById = async (id) => {
   if (!isValidId(id)) return null;
   if (useMongo) {
-    const blog = await Blog.findById(id).populate('author', 'name bio createdAt');
+    const blog = await Blog.findById(id).populate('author', 'name bio createdAt').lean();
     if (!blog) return null;
-    const obj = blog.toObject();
-    obj.status = obj.status || 'published';
-    obj.tags = obj.tags || [];
-    return obj;
+    blog.status = blog.status || 'published';
+    blog.tags = blog.tags || [];
+    return blog;
   }
 
   const db = readLocalDB();
@@ -360,7 +360,8 @@ const findRelatedBlogs = async (blog) => {
     })
       .populate('author', 'name')
       .sort({ createdAt: -1 })
-      .limit(24);
+      .limit(24)
+      .lean();
   } else {
     const db = readLocalDB();
     candidates = db.blogs
